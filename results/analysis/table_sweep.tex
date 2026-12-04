@@ -1,0 +1,16 @@
+\begin{tabularx}{\textwidth}{lYY}
+\toprule
+\textbf{Configuration} & \textbf{Validation MAE (mmHg)} & \textbf{Test MAE (mmHg)}\\
+\midrule
+baseline U-Net & 12.39 & 14.44 \\
+kernel 15 & 12.16 & 14.35 \\
+\textbf{width $\times$1.5} & \textbf{10.08} & 13.36 \\
+120 epochs & 11.79 & 14.75 \\
++ jerk channels & 11.29 & 14.87 \\
++ spectral loss & 11.31 & 14.12 \\
+heteroscedastic NLL & 15.46 & 16.31 \\
+EMA weights & 16.65 & 15.83 \\
+kernel 15 + EMA & 16.91 & 16.57 \\
+SSL pretraining & 11.69 & 13.89 \\
+\bottomrule
+\end{tabularx}

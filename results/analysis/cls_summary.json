@@ -1,0 +1,19 @@
+{
+ "bal_acc": 0.11703428250644435,
+ "macro_f1": 0.10320848499844325,
+ "auroc": 0.46824026098637495,
+ "n": 2972,
+ "classes": [
+  "baseline",
+  "crt",
+  "dobutamine",
+  "ischemia",
+  "lbbb",
+  "lbbbdob",
+  "lbbbisc",
+  "lbbbloading",
+  "rvp"
+ ],
+ "auroc_lo": 0.22384834225823697,
+ "auroc_hi": 0.8179994536355149
+}
