@@ -1,5 +1,5 @@
-r"""analysis_r1c/locked.json + rel_*.json -> numbers_r1d.tex (rd... macros), tables/table_r1d_{defs,wave,locked}.tex
-Usage: python make_numbers_r1d.py <analysis_r1c_dir> <analysis_r1b_dir> <out_dir>.  No outcome is asserted here."""
+r"""analysis_r1c/locked.json + rel_*.json -> numbers_r2d.tex (rd... macros), tables/table_r1d_{defs,locked}.tex
+Usage: python make_numbers_r2d.py <analysis_r1c_dir> <analysis_r1b_dir> <out_dir>.  No outcome is asserted here."""
 import json, sys
 C, B, O = sys.argv[1:4]
 L = json.load(open(f'{C}/locked.json')); mac = []
@@ -9,7 +9,8 @@ def M(n, v):
 def f(x, d):
     s = f'{x:.{d}f}'
     return s[1:] if s.startswith('-') and float(s) == 0 else s
-def ci(v, d): return f'{f(v[0], d)} to {f(v[1], d)}'
+def g(x, d): return f(x, 3) if float(f(x, d)) == 0 and x != 0 else f(x, d)       # keep the sign of a limit near zero visible
+def ci(v, d): return f'{g(v[0], d)} to {g(v[1], d)}'
 def out(name, rows): open(f'{O}/tables/{name}.tex', 'w', encoding='utf-8', newline='\n').write('\n'.join(rows) + '\n')
 PR = {'nochange': 'Nul', 'ridge': 'Rid', 'ridge19': 'Rid', 'cycle': 'Cyc', 'network': 'Net', 'network_native': 'Nat'}
 for k, v in L['n'].items(): M('rdN' + {'intervention': 'Int', 'repeat_baseline': 'Rep', 'intervention_nodob': 'NoDob'}[k], v)
@@ -46,4 +47,4 @@ for s, l in (('intervention', 'Interventions'), ('intervention_nodob', 'without 
     R.append('\\midrule')
 R[-1] = '\\bottomrule'
 out('table_r1d_locked', R + ['\\end{tabular}}'])
-open(f'{O}/numbers_r2d.tex', 'w', encoding='utf-8', newline='\n').write('\n'.join(mac) + '\n'); print('numbers_r1d', len(mac))
+open(f'{O}/numbers_r2d.tex', 'w', encoding='utf-8', newline='\n').write('\n'.join(mac) + '\n'); print('numbers_r2d', len(mac))

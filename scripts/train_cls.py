@@ -1,7 +1,7 @@
 """Intervention-state recognition from epicardial accelerometer windows (LODO fold).
 
 Binary clinical target: acute ischemia (ischemia / lbbbisc) vs non-ischemic states,
-plus full multiclass over intervention labels present in the training set.
+plus multiclass over the nine intervention labels of the recording index.
 """
 import argparse, csv, json, os, time
 import numpy as np

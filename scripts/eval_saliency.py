@@ -22,7 +22,7 @@ def lp30t(p):
     return filtfilt(b, a, p)
 
 
-phase_bins = np.arange(-200, 601, 50)   # ms relative to beat onset
+phase_bins = np.arange(-200, 601, 50)   # ms relative to the dP/dt_max fiducial
 acc_sys = [[] for _ in range(len(phase_bins) - 1)]
 acc_dp = [[] for _ in range(len(phase_bins) - 1)]
 

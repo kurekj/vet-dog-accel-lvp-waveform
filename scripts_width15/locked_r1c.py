@@ -3,7 +3,7 @@
 repeat baselines scored separately. Change = estimate minus MEASURED anchor (sys mmHg; dP/dtmax % of measured anchor).
 Candidate: ridge, 19 features (all of delta_feat except acpk), anchor->recording pairs only, equal total weight per dog,
 alpha by inner leave-one-dog-out with in-fold scaling and equal-dog MAE. Comparators: no change; cycle-length ridge;
-frozen-anchor network (uwdx ensemble, trained without MV19/MV20). PRIMARY endpoint: dP/dtmax MAE minus no-change, dog bootstrap."""
+frozen-anchor network (ensemble of the main configuration of this directory). PRIMARY endpoint: dP/dtmax MAE minus no-change, dog bootstrap."""
 import sys, json, os
 import numpy as np
 # ANCHOR-FULL (the anchor recording contributes all its cycles).  T0 = 2048: first scored sample of every recording (same evaluation set as analyze_r1.py)

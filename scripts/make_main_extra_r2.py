@@ -120,6 +120,7 @@ mac = ['\\newcommand{\\reDogMaeMin}{%s}' % f(min(mae), 1), '\\newcommand{\\reDog
 assert set(S['pers_runs_per_dog'].values()) == {5}, S['pers_runs_per_dog']          # every dog: five fine-tuning runs
 _S = json.load(open(f'{SRC}/r1_summary.json')); _n = set(_S['saliency']['n']); assert len(_n) == 1, _n
 mac.append('\\newcommand{\\reSalN}{%d}' % _n.pop())
+mac.append('\\newcommand{\\reProbeN}{%d}' % json.load(open(f'{SRC}/../analysis/cls_delta.json'))['delta']['n'])
 mac.append('\\newcommand{\\reClsN}{%d}' % json.load(open(f'{SRC}/../analysis/cls_summary.json'))['n'])
 open(f'{OUT}/numbers_r2e.tex', 'w', encoding='utf-8', newline='\n').write('\n'.join(mac) + '\n')
 print('numbers_r2e', len(mac))

@@ -1,7 +1,7 @@
 #!/bin/bash
-# R2: the complete pipeline of the paper on the 17-dog dataset. Runs detached on the training machine:
+# R2, first stage (width x1.5 configuration as main model) on the 17-dog dataset. Runs detached on the training machine:
 #   nohup setsid ./master_r2.sh [workers per GPU, default 4] > master_r2.log 2>&1 < /dev/null &
-# Every task is skipped when its output exists, so the script can simply be started again after an interruption.
+# Queued tasks are skipped when their output file exists; the streaming evaluations and the analysis steps run again on a restart.
 D=.; PY=python
 cd $D || exit 1
 NW=$((2*${1:-4}))
@@ -20,7 +20,7 @@ $PY - <<PYEOF
 import json
 w = json.load(open('$D/winner.json')); json.dump(w, open('$D/winner_validation_17dogs.json', 'w'), indent=1)
 if w['winner'] != 'uwd':
-    print('NOTE: validation winner on 17 dogs is', w['winner'], '- the selected configuration of the paper (uwd) is kept')
+    print('NOTE: validation winner on 17 dogs is', w['winner'], '- this stage keeps the earlier configuration (uwd) as main model')
     w.update(winner='uwd', args='--width 1.5'); json.dump(w, open('$D/winner.json', 'w'), indent=1)
 PYEOF
 pool queue_r2_2.txt $NW; pool queue_r2_2.txt 2

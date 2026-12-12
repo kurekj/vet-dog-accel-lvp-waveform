@@ -2,7 +2,7 @@
     venv/bin/python analyze_r1.py
 Reads the existing LODO predictions (runs/*/stitched.npz, personal/*_stitched.npz), the
 streaming predictions written by eval_stream.py and writes everything to analysis_r1/:
-  r1_summary.json   every number used in the revised manuscript / response letter
+  r1_summary.json   the results of the principal analyses
   table_*.tex       LaTeX table bodies
   figs/*.pdf|png    new / relabelled figures
   beats_*.csv       beat tables of the key tiers

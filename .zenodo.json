@@ -1,7 +1,7 @@
 {
  "title": "Deep learning estimation of the left ventricular pressure waveform from an epicardial accelerometer in anaesthetised dogs: analysis code (second revision)",
  "upload_type": "software",
- "version": "v2.0-R2",
+ "version": "v2.1-R2",
  "license": "MIT",
  "description": "Analysis code and summary results for the second revision of the manuscript (17 dogs, 117 recordings of the public PhysioNet data set; leave-one-dog-out cross-validation).",
  "creators": [

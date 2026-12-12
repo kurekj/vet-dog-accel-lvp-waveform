@@ -123,7 +123,7 @@ def boot(an, fn, seed=0):
         v = fn(m)
         if v is not None and np.isfinite(v):
             vals.append(v)
-    return [round(float(np.percentile(vals, 2.5)), 3), round(float(np.percentile(vals, 97.5)), 3)]
+    return [round(float(np.percentile(vals, 2.5)), 6), round(float(np.percentile(vals, 97.5)), 6)]
 
 
 def beat_rows(pred, rids, t0=T0):          # ANCHOR-FULL: t0=0 gives all cycles (recording used as reference)

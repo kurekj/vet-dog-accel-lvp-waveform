@@ -4,7 +4,7 @@ Question: with ONE invasive calibration per dog (its anchor baseline recording),
 change of dP/dtmax and systolic LVP in the dog's other recordings be estimated from the
 accelerometer, better than assuming no change?
 
-Design fixed before looking at results:
+Design fixed before looking at the results of this exploratory analysis (the main results were known):
   * input  : reference-free accelerometer features of a recording (no LVP-derived beat
              fiducials), expressed as log-ratio to the same features of the dog's anchor
              recording (amplitude is preserved: features come from the un-normalised signal)
@@ -12,7 +12,7 @@ Design fixed before looking at results:
              over reference beats, same definition as analyze_r1.beat_rows)
   * models : (amp) one feature, log-ratio of total RMS;  (ridge) all features, alpha by
              inner leave-one-dog-out;  (gbr) gradient boosting, fixed hyper-parameters
-  * CV     : leave-one-dog-out, 19 folds; training pairs = all ordered within-dog pairs of
+  * CV     : leave-one-dog-out, one fold per dog; training pairs = all ordered within-dog pairs of
              the training dogs; test pairs = anchor -> every other recording of the test dog
   * null   : assume no change (log-ratio 0)
   * stats  : dog-cluster bootstrap (as analyze_r1.boot_dogs)
@@ -190,7 +190,7 @@ def boot(an, fn, seed=0):
         v = fn(m)
         if v is not None and np.isfinite(v):
             vals.append(v)
-    return [round(float(np.percentile(vals, 2.5)), 3), round(float(np.percentile(vals, 97.5)), 3)]
+    return [round(float(np.percentile(vals, 2.5)), 6), round(float(np.percentile(vals, 97.5)), 6)]
 
 
 KINDS = ['amp', 'ridge', 'gbr']

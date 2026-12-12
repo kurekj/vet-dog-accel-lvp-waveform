@@ -27,7 +27,7 @@ def lp(x, fc, fs=FS, order=4):
 
 
 def beats_from_lvp(lvp, fs=FS):
-    """Beat onsets = peaks of dP/dt (isovolumic contraction upstroke)."""
+    """dP/dt_max fiducials = peaks of dP/dt (isovolumic contraction upstroke)."""
     dp = np.gradient(lp(lvp, 30.0), 1.0 / fs)
     thr = 0.3 * np.percentile(dp, 98)
     pk, _ = find_peaks(dp, height=max(thr, 100.0), distance=int(0.25 * fs))

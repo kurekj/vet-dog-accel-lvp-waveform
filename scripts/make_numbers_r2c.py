@@ -1,5 +1,5 @@
-"""analysis_r1c/*.json -> numbers_r1c.tex (rc... macros) and tables/table_r1c.tex (Supplementary Table S6).
-Usage: python make_numbers_r1c.py <analysis_r1c_dir> <analysis_r1_dir> <out_dir>"""
+"""analysis_r1c/*.json -> numbers_r2c.tex (rc... macros) and tables/table_r1c.tex (Supplementary Table S6).
+Usage: python make_numbers_r2c.py <analysis_r1c_dir> <analysis_r1_dir> <out_dir>"""
 import csv, json, sys
 import numpy as np
 S, S1, O = sys.argv[1:4]
@@ -59,8 +59,5 @@ for D, tag in ((R, ''),):
     if not tag: L.append('\\midrule')
 L += ['\\bottomrule', '\\end{tabular}}']
 open(f'{O}/tables/table_r1c.tex', 'w', encoding='utf-8', newline='\n').write('\n'.join(L) + '\n')
-A = R['A_random']
-for k, n in [('sys_ccc', 'rcAnchSysCcc'), ('sys_null', 'rcAnchSysNull'), ('dp_ccc', 'rcAnchDpCcc'), ('dp_null', 'rcAnchDpNull')]:
-    M(n, f(A[k]['median'], 3)); M(n + 'Lo', f(A[k]['p2'], 2)); M(n + 'Hi', f(A[k]['p97'], 2))
 open(f'{O}/numbers_r2c.tex', 'w', encoding='utf-8', newline='\n').write('\n'.join(mac) + '\n')
-print('numbers_r1c', len(mac)); print('\n'.join(m for m in mac if 'rcNet' in m))
+print('numbers_r2c', len(mac)); print('\n'.join(m for m in mac if 'rcNet' in m))

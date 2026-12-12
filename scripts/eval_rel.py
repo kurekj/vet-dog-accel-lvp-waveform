@@ -2,8 +2,7 @@
 
 The stitched outputs of train_rel.py are already in mmHg (network output x SD_anchor + mean_anchor).
 Scored on NON-anchor recordings with the definitions of analyze_r1.py (beat_rows, delta_stats,
-assume-no-change null, dog-cluster bootstrap).  --compare adds another prefix evaluated with the
-R1 'baseline, mean and SD, whole recording' calibration for a like-for-like comparison.
+assume-no-change null, dog-cluster bootstrap).
 """
 import argparse, csv, json, os
 import numpy as np
@@ -50,7 +49,7 @@ def boot(an, fn, seed=0):
         v = fn(m)
         if v is not None and np.isfinite(v):
             vals.append(v)
-    return [round(float(np.percentile(vals, 2.5)), 3), round(float(np.percentile(vals, 97.5)), 3)]
+    return [round(float(np.percentile(vals, 2.5)), 6), round(float(np.percentile(vals, 97.5)), 6)]
 
 
 PR = {}

@@ -1,6 +1,6 @@
 """Train/evaluate LVP waveform estimation from epicardial accelerometer (one LODO fold).
 
-Usage: train_lvp.py --model unett --fold MV06 [--inputs acc] [--seed 42] ...
+Variant trained in units of the anchor recording of each dog.  Usage: train_rel.py --model unet --rt b --fold MV06 --seed 42 --tag <tag> [--amp] [--norm bn] ...
 Writes <out>/<tag>/metrics.json, beats.csv, stitched.npz
 """
 import argparse, csv, json, os, time

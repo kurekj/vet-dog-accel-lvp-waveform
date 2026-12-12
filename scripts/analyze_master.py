@@ -1055,7 +1055,7 @@ if cal:
 interv_order = ['baseline', 'rvp', 'crt', 'lbbb', 'lbbbloading', 'lbbbdob', 'dobutamine', 'ischemia', 'lbbbisc']
 lines = [r'\begin{tabularx}{\textwidth}{lYYYYY}',
          r'\toprule',
-         r'\textbf{Intervention} & \textbf{Recordings} & \textbf{Dogs} & \textbf{Duration (min)} & \textbf{Beats} & \textbf{Median HR (min$^{-1}$)}\\',
+         r'\textbf{Intervention} & \textbf{Recordings} & \textbf{Dogs} & \textbf{Duration (min)} & \textbf{Reference fiducials} & \textbf{Median HR (min$^{-1}$)}\\',
          r'\midrule']
 for iv in interv_order:
     rs = [r for r in idx if r['interv'] == iv]

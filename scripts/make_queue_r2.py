@@ -1,7 +1,7 @@
-"""R2: all trainings and GPU evaluations of the paper, regenerated for the dogs listed in prep/index.csv (17).
+"""R2, first stage: trainings and GPU evaluations with the width x1.5 configuration as main model, regenerated for the dogs listed in prep/index.csv (17).
 Commands are those of the historical queue files of paper4/ (queue_gpu*, queue_unetseeds, queue_unetabl, queue_v2_*,
-queue_seedw*, queue_v3, queue_v4, queue_v5, queue_r1, queue_r1b_*), in a priority order that finishes the selected
-model first. Line format: marker|logname|command ; a task is skipped when its marker file exists."""
+queue_seedw*, queue_v3, queue_v4, queue_v5, queue_r1, queue_r1b_*), in a priority order that finishes the width x1.5
+configuration (prefix uwd, the main model of this first stage) first. Line format: marker|logname|command ; a task is skipped when its marker file exists."""
 import csv
 D = '.'; PY = 'python'
 dogs = sorted({r['animal'] for r in csv.DictReader(open(f'{D}/prep/index.csv'))})
@@ -9,7 +9,7 @@ SEEDS = (42, 43, 44, 45, 46)
 q1, q2, qc = [], [], []
 def lvp(tag, args, script='train_lvp.py', q=q1):
     q.append(f'runs/{tag}/metrics.json|{tag}|{PY} {script} {args} --tag {tag}')
-# P0 selected configuration, 5 seeds
+# P0 width x1.5 configuration (main model of this stage), 5 seeds
 for s in SEEDS:
     for d in dogs: lvp(f'uwd_acc_f{d}_s{s}', f'--model unet --fold {d} --seed {s} --width 1.5')
 # P1 causal-input variants, 5 seeds

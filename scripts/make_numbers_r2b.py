@@ -1,6 +1,6 @@
 """Turn analysis_r1b/*.json (exploratory baseline-referenced analyses) into LaTeX macros
-Usage: python make_numbers_r1b.py <analysis_r1b_dir> <analysis_r1_dir> <out_dir>
-Every number of the exploratory section is produced here from the JSON files, never typed by hand.
+Usage: python make_numbers_r2b.py <analysis_r1b_dir> <analysis_r1_dir> <out_dir>
+The numbers of the exploratory estimators are produced here from the JSON files.
 """
 import json, os, sys
 
@@ -154,4 +154,4 @@ n1 = S1['tiers']['null_base_na']
 assert abs(n1['sys']['ccc'] - R['Null']['sysCcc']) < 0.005 and abs(n1['dpmax']['ccc'] - R['Null']['dpCcc']) < 0.005, \
     (n1['sys']['ccc'], R['Null']['sysCcc'], n1['dpmax']['ccc'], R['Null']['dpCcc'])
 open(f'{OUT}/numbers_r2b.tex', 'w', encoding='utf-8', newline='\n').write('\n'.join(mac) + '\n')
-print('numbers_r1b.tex: %d macros' % len(mac))
+print('numbers_r2b.tex: %d macros' % len(mac))

@@ -1,4 +1,4 @@
-"""R1c control analyses. Protocol fixed before any result was seen; every output is reported.
+"""Control analyses (post hoc with respect to the main results; the protocol of the controls was fixed before their own results were seen).
 A. anchor choice: once-per-dog calibration of the ue120 ensemble with the dog's anchor baseline drawn
    at random among all its baseline recordings (500 draws); no-change null scored identically.
 B. feature model of delta_feat.py (same CV, ridge and gbr) with feature subsets:

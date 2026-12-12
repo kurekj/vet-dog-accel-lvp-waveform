@@ -1,6 +1,9 @@
-"""Search the canine recordings of the PhysioNet data set for shared pressure segments.
-1. Every run of 250 consecutive pressure samples of every recording is compared with all other recordings.
-2. For each pair that shares such a run, the longest identical segment is located and compared in all five channels.
+"""Screen the canine recordings of the PhysioNet data set for shared pressure segments.
+Each distinct window is attributed to the first recording in which it occurs; a pair is reported when a later
+recording contains a window of an earlier one.
+1. Every non-constant run of 250 consecutive pressure samples is looked up among the runs seen so far.
+2. Constant runs are skipped. For each reported pair, the identical segment around the first shared
+   run is extended in both directions, and the sample values of all five channels are compared (numerical equality).
 Usage: python check_duplicates.py [data_directory] > duplicate_scan.txt"""
 import glob, json, os, sys
 import numpy as np

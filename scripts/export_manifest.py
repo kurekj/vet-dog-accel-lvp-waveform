@@ -1,5 +1,8 @@
 """Write run_manifest.csv: one row per trained model with its fold (test dog), validation dog, training dogs,
-seed, settings, best validation MAE and test MAE.  Run in the work directory after the trainings."""
+seed, settings, best validation MAE, test MAE and test correlation, where the run stores them (classifier runs
+store no errors and no list of training dogs; ridge runs only the test fold, test MAE and test correlation; runs
+trained in units of the anchor recording store the validation MAE in those units and the test MAE in mmHg).
+Run in the work directory after all trainings, including the one of master_r2e.sh."""
 import csv, glob, json, os
 
 rows = []

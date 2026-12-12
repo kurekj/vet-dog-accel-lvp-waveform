@@ -1,6 +1,6 @@
-"""Turn analysis_r1/r1_summary.json into LaTeX macros (numbers_r1.tex) and the curated
-real-time table (table_rt.tex).  Usage: python make_numbers_r1.py <analysis_r1_dir> <out_dir>
-Every number quoted in the revised text is produced here from the JSON, never typed by hand.
+"""Turn analysis_r1/r1_summary.json into LaTeX macros (numbers_r2.tex) and the curated
+real-time table (table_rt.tex).  Usage: python make_numbers_r2.py <analysis_r1_dir> <out_dir>
+The numbers of the principal analyses quoted in the text are produced here from the JSON.
 """
 import json, os, sys
 
