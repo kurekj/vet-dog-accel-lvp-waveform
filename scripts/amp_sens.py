@@ -20,7 +20,7 @@ def inp(rid):
     x = Z[f'{rid}_acc']; return ((x - x.mean(1, keepdims=True)) / (x.std(1, keepdims=True) + 1e-6)).astype(np.float32)
 res = {k: [] for k in KS}
 for d in dogs:
-    m = models.build('unet', 3, k=7, width=1.5, out=1).cuda()
+    m = models.build('unet', 3, k=7, width=1.0, out=1).cuda()
     m.load_state_dict(torch.load(f'{D}/runs/{A.prefix}_acc_f{d}_s{A.seed}/best.pt')); m.eval()
     for r in idx:
         if r['animal'] != d:

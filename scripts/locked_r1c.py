@@ -6,6 +6,7 @@ alpha by inner leave-one-dog-out with in-fold scaling and equal-dog MAE. Compara
 frozen-anchor network (uwdx ensemble, trained without MV19/MV20). PRIMARY endpoint: dP/dtmax MAE minus no-change, dog bootstrap."""
 import sys, json, os
 import numpy as np
+# ANCHOR-FULL (the anchor recording contributes all its cycles).  T0 = 2048: first scored sample of every recording (same evaluation set as analyze_r1.py)
 SRC = open('./delta_feat.py').read().split("KINDS = ['amp'")[0]
 OUT = './analysis_r1c'
 sys.argv = ['delta_feat', '--out', OUT, '--exclude', 'MV19,MV20']
@@ -44,7 +45,7 @@ for nm, names in SETS.items():
         for q, y in (('dp', Y1), ('sys', Y2)):
             sc, md = fit(X, y, G, choose(X, y, G))
             for r, v in zip(te, md.predict(sc.transform(Xt))): pr.setdefault(r, {})[q] = float(np.exp(v))
-    P[nm] = {r: (TR[ANCH[META[r]['animal']]]['sys'] * pr[r]['sys'], TR[ANCH[META[r]['animal']]]['dp'] * pr[r]['dp']) for r in pr}
+    P[nm] = {r: (TRF[ANCH[META[r]['animal']]]['sys'] * pr[r]['sys'], TRF[ANCH[META[r]['animal']]]['dp'] * pr[r]['dp']) for r in pr}
 # network: frozen-anchor calibration, recording means over reference beats; also clean-vs-original waveform comparison
 def ens(prefix):
     o = {}
@@ -52,20 +53,21 @@ def ens(prefix):
         zs = [np.load(f'{RUNS}/{prefix}_acc_f{d}_s{s}/stitched.npz') for s in (42, 43, 44, 45, 46)]
         for r in recs_of[d]: o[r] = np.mean([z[r].astype(float) for z in zs], 0)
     return o
-def beats(p, r):
+def beats(p, r, t0=2048):
     pl = lp(p, 30.0); dy = np.gradient(pl, 1 / FS); pk = Z[f'{r}_beats']
-    return np.array([(pl[s:e].max(), dy[s:e].max(), s) for s, e in zip(pk[:-1], pk[1:]) if int(.2 * FS) <= e - s <= int(1.5 * FS)])
+    return np.array([(pl[s:e].max(), dy[s:e].max(), s) for s, e in zip(pk[:-1], pk[1:]) if s >= t0 and int(.2 * FS) <= e - s <= int(1.5 * FS)])
 def cal(y, p): 
     k = float(np.clip((y.std() + 1e-6) / (p.std() + 1e-6), .33, 3)); return k, float(y.mean() - k * p.mean())
 W = {}; NN = {}; BEATS = {}
-for pre in ('uwd', 'uwdx'):
+for pre in ('ue120', 'ue120'):
     E = ens(pre); Y = {r: Z[f'{r}_lvp'].astype(float) for r in E}
     per = {d: (np.abs(np.concatenate([E[r] - Y[r] for r in recs_of[d]])).mean(),
                np.corrcoef(np.concatenate([E[r] for r in recs_of[d]]), np.concatenate([Y[r] for r in recs_of[d]]))[0, 1]) for d in dogs}
     ab = {d: cal(Y[ANCH[d]], E[ANCH[d]]) for d in dogs}; NN[pre] = {}; T, Q, A_, Te, Pr, Ae = [], [], [], [], [], []
     for r in E:
         d = META[r]['animal']; k, b = ab[d]; B = beats(k * E[r] + b, r); t = TR[r]['beats']
-        NN[pre][r] = (B[:, 0].mean(), B[:, 1].mean())
+        Bn = beats(k * E[r] + b, r, 0) if r == ANCH[d] else B
+        NN[pre][r] = (Bn[:, 0].mean(), Bn[:, 1].mean())
         if r != ANCH[d]: T.append(t[:, :2]); Q.append(B[:, :2]); A_ += [d] * len(t)
         k2, b2 = cal(Y[r][:1000], E[r][:1000]); C = beats(k2 * E[r] + b2, r); m = C[:, 2] >= 1000
         Te.append(t[m, :2]); Pr.append(C[m, :2]); Ae += [d] * int(m.sum())
@@ -76,12 +78,12 @@ for pre in ('uwd', 'uwdx'):
                   base_sys=ccc(T[:, 0], Q[:, 0]), base_dp=ccc(T[:, 1], Q[:, 1]),
                   base_sys_ci=boot(A_, lambda m: ccc(T[m, 0], Q[m, 0])), base_dp_ci=boot(A_, lambda m: ccc(T[m, 1], Q[m, 1])),
                   rec_sys=ccc(Te[:, 0], Pr[:, 0]), rec_dp=ccc(Te[:, 1], Pr[:, 1]))
-P['network'] = {r: NN['uwdx'][r] for r in NA}; P['nochange'] = {r: (TR[ANCH[META[r]['animal']]]['sys'], TR[ANCH[META[r]['animal']]]['dp']) for r in NA}
+P['network'] = {r: NN['ue120'][r] for r in NA}; P['nochange'] = {r: (TRF[ANCH[META[r]['animal']]]['sys'], TRF[ANCH[META[r]['animal']]]['dp']) for r in NA}
 # native definition of the network's change (estimate minus ESTIMATED anchor), declared sensitivity
-NATIVE = {r: (NN['uwdx'][r][0] - NN['uwdx'][ANCH[META[r]['animal']]][0] + TR[ANCH[META[r]['animal']]]['sys'],
-              TR[ANCH[META[r]['animal']]]['dp'] * NN['uwdx'][r][1] / NN['uwdx'][ANCH[META[r]['animal']]][1]) for r in NA}
+NATIVE = {r: (NN['ue120'][r][0] - NN['ue120'][ANCH[META[r]['animal']]][0] + TRF[ANCH[META[r]['animal']]]['sys'],
+              TRF[ANCH[META[r]['animal']]]['dp'] * NN['ue120'][r][1] / NN['ue120'][ANCH[META[r]['animal']]][1]) for r in NA}
 P['network_native'] = NATIVE
-ga = np.array([[TR[ANCH[d]]['sys'], TR[ANCH[d]]['dp']] for d in an]); gt = np.array([[TR[r]['sys'], TR[r]['dp']] for r in NA])
+ga = np.array([[TRF[ANCH[d]]['sys'], TRF[ANCH[d]]['dp']] for d in an]); gt = np.array([[TR[r]['sys'], TR[r]['dp']] for r in NA])
 def ch(v): return v[:, 0] - ga[:, 0], 100 * (v[:, 1] / ga[:, 1] - 1)
 ts, td = ch(gt); SETR = {'intervention': iv != 'baseline', 'repeat_baseline': iv == 'baseline', 'intervention_nodob': (iv != 'baseline') & ~np.isin(iv, ['dobutamine', 'lbbbdob'])}
 S = {'waveform': W, 'n': {k: int(v.sum()) for k, v in SETR.items()}}

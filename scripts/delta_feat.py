@@ -31,6 +31,7 @@ P.add_argument('--exclude', default='', help='dogs removed from training and sco
 A = P.parse_args()
 D = '.'
 FS = 500.0
+T0 = 2048        # first scored sample of every recording (same evaluation set as analyze_r1.py)
 import os
 os.makedirs(A.out, exist_ok=True)
 
@@ -50,13 +51,13 @@ def lp(x, fc, order=4):
     return filtfilt(b, a, x)
 
 
-def truth(rid):
+def truth(rid, t0=T0):          # ANCHOR-FULL: t0=0 gives all cycles (recording used as reference)
     y = Z[f'{rid}_lvp'].astype(float); pk = Z[f'{rid}_beats']
     yl = lp(y, 30.0); dy = np.gradient(yl, 1 / FS)
     rows = []
     for b in range(len(pk) - 1):
         s, e = pk[b], pk[b + 1]
-        if e - s < int(0.2 * FS) or e - s > int(1.5 * FS):
+        if s < t0 or e - s < int(0.2 * FS) or e - s > int(1.5 * FS):
             continue
         rows.append((yl[s:e].max(), dy[s:e].max(), int(s)))
     return np.array(rows)
@@ -106,11 +107,13 @@ def feats(acc):
     return f
 
 
-F, TR = {}, {}
+F, TR, TRF = {}, {}, {}
 for rid in ALL:
     F[rid] = feats(Z[f'{rid}_acc'])
     t = truth(rid)
     TR[rid] = dict(sys=float(t[:, 0].mean()), dp=float(t[:, 1].mean()), beats=t)
+    t = truth(rid, 0)
+    TRF[rid] = dict(sys=float(t[:, 0].mean()), dp=float(t[:, 1].mean()), beats=t)
 FN = list(next(iter(F.values())).keys())
 hr_true = {rid: 60.0 / np.median(np.diff(Z[f'{rid}_beats'])) * FS for rid in ALL}
 hr_est = {rid: 60.0 / np.exp(F[rid]['period']) for rid in ALL}
@@ -122,7 +125,7 @@ recs_of = {d: [r for r in ALL if META[r]['animal'] == d] for d in dogs}
 
 def pair(a, r):
     x = np.array([F[r][k] - F[a][k] for k in FN])
-    return x, np.log(TR[r]['dp'] / TR[a]['dp']), np.log(TR[r]['sys'] / TR[a]['sys'])
+    return x, np.log(TR[r]['dp'] / TRF[a]['dp']), np.log(TR[r]['sys'] / TRF[a]['sys'])
 
 
 def train_pairs(dl):
@@ -207,7 +210,7 @@ PRED['null'] = {rid: (0.0, 0.0) for rid in PRED['amp']}
 
 RIDS = sorted(PRED['amp'])
 an = np.array([META[r]['animal'] for r in RIDS])
-dp_a = np.array([TR[ANCH[META[r]['animal']]]['dp'] for r in RIDS]); sy_a = np.array([TR[ANCH[META[r]['animal']]]['sys'] for r in RIDS])
+dp_a = np.array([TRF[ANCH[META[r]['animal']]]['dp'] for r in RIDS]); sy_a = np.array([TRF[ANCH[META[r]['animal']]]['sys'] for r in RIDS])
 dp_t = np.array([TR[r]['dp'] for r in RIDS]); sy_t = np.array([TR[r]['sys'] for r in RIDS])
 t_pct = 100 * (dp_t - dp_a) / dp_a; t_ds = sy_t - sy_a
 S = {'n_recs': len(RIDS), 'n_dogs': int(len(set(an))), 'features': FN, 'excluded': sorted(EXC),

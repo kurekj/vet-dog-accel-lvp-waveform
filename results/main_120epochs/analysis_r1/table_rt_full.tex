@@ -1,0 +1,27 @@
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.1cm}YYYYYYY}
+\toprule
+ & & & & \multicolumn{3}{c}{\textbf{Re-calibrated per recording}} & \multicolumn{2}{c}{\textbf{Once-per-dog baseline}}\\
+\cmidrule(lr){5-7}\cmidrule(lr){8-9}
+\textbf{Input conditioning} & \textbf{Inference} & \textbf{Look-ahead} & \textbf{Beats from} & \textbf{MAE} & \textbf{Sys.\ CCC} & \textbf{dP/dt$_{max}$ CCC} & \textbf{Sys.\ CCC} & \textbf{dP/dt$_{max}$ CCC}\\
+\midrule
+zero-phase, per-recording & overlap-averaged & up to 4.1 s & reference & 7.83 & 0.788 & 0.599 & 0.233 & 0.116\\ % submitted
+zero-phase, per-recording & streaming & 0.00--0.03 s & reference & 11.71 & 0.586 & 0.362 & 0.256 & 0.039\\ % orig_stream_L0
+zero-phase, per-recording & streaming & 0.26--0.29 s & reference & 8.03 & 0.784 & 0.593 & 0.231 & 0.097\\ % orig_stream_L128
+zero-phase, per-recording & streaming & 0.51--0.54 s & reference & 7.86 & 0.786 & 0.606 & 0.230 & 0.109\\ % orig_stream_L256
+causal, expanding & overlap-averaged & up to 4.1 s & reference & 7.60 & 0.776 & 0.604 & 0.228 & 0.000\\ % ue120c_overlap
+causal, expanding & streaming & 0.00--0.03 s & reference & 10.76 & 0.704 & 0.447 & 0.253 & -0.074\\ % ue120c_stream_L0
+causal, expanding & streaming, causal 30 Hz & 0.00--0.03 s & estimate & 10.76 & 0.754 & 0.542 & 0.274 & -0.028\\ % ue120c_stream_L0_rt
+causal, expanding & streaming & 0.26--0.29 s & reference & 7.63 & 0.780 & 0.608 & 0.212 & -0.024\\ % ue120c_stream_L128
+causal, expanding & streaming, causal 30 Hz & 0.26--0.29 s & estimate & 7.63 & 0.805 & 0.606 & 0.243 & -0.014\\ % ue120c_stream_L128_rt
+causal, expanding & streaming & 0.51--0.54 s & reference & 7.60 & 0.776 & 0.609 & 0.233 & 0.001\\ % ue120c_stream_L256
+causal, expanding & streaming, causal 30 Hz & 0.51--0.54 s & estimate & 7.60 & 0.782 & 0.606 & 0.243 & -0.002\\ % ue120c_stream_L256_rt
+causal, baseline-anchored & overlap-averaged & up to 4.1 s & reference & 7.74 & 0.757 & 0.607 & 0.195 & 0.000\\ % ue120b_overlap
+causal, baseline-anchored & streaming & 0.00--0.03 s & reference & 11.12 & 0.635 & 0.357 & 0.237 & 0.008\\ % ue120b_stream_L0
+causal, baseline-anchored & streaming, causal 30 Hz & 0.00--0.03 s & estimate & 11.12 & 0.679 & 0.364 & 0.256 & -0.035\\ % ue120b_stream_L0_rt
+causal, baseline-anchored & streaming & 0.26--0.29 s & reference & 7.89 & 0.763 & 0.609 & 0.185 & -0.005\\ % ue120b_stream_L128
+causal, baseline-anchored & streaming, causal 30 Hz & 0.26--0.29 s & estimate & 7.89 & 0.801 & 0.616 & 0.183 & -0.009\\ % ue120b_stream_L128_rt
+causal, baseline-anchored & streaming & 0.51--0.54 s & reference & 7.72 & 0.752 & 0.614 & 0.194 & -0.005\\ % ue120b_stream_L256
+causal, baseline-anchored & streaming, causal 30 Hz & 0.51--0.54 s & estimate & 7.72 & 0.766 & 0.616 & 0.198 & -0.023\\ % ue120b_stream_L256_rt
+zero-phase, per-recording & overlap-averaged & up to 4.1 s & estimate & 7.83 & 0.808 & 0.594 & 0.267 & 0.137\\ % submitted_detected
+\bottomrule
+\end{tabularx}

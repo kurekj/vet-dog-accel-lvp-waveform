@@ -1,6 +1,6 @@
 """Aggregate LODO runs -> stats + tables + figures for paper 4.
 
-Run in the work directory after (part of) the queue finished:
+Run on the training machine after (part of) the queue finished:
     venv/bin/python analyze_master.py
 Outputs to ./analysis/
 """
@@ -397,7 +397,7 @@ if coh_de:
 
 # F7 robustness: prefer eval_noise.py output for the primary model
 nz = collections.defaultdict(list)
-rj = f'{OUT}/robust_uwd.json'
+rj = f'{OUT}/robust_ue120.json'
 if not os.path.exists(rj):
     rj = f'{OUT}/robust_unet.json'
 if os.path.exists(rj):
@@ -596,7 +596,7 @@ M('nMVdogs', len([d for d in dogs if d.startswith('MV')]))
 hrs = [float(r['hr']) for r in idx if r['hr']]
 M('hrMin', num(min(hrs), 0)); M('hrMax', num(max(hrs), 0)); M('hrMed', num(float(np.median(hrs)), 0))
 name_map = {'unett_acc_s42': 'UNETT', 'unet_acc_s42': 'UNET', 'lstm_acc_s42': 'LSTM',
-            'ridge': 'RIDGE', 'ens3': 'ENS', 'uwd_acc_s42': 'UWD'}
+            'ridge': 'RIDGE', 'ens3': 'ENS', 'ue120_acc_s42': 'UWD'}
 M('ensSeeds', len(SEEDS))
 for cfg, nm in name_map.items():
     if cfg in summary:
@@ -642,7 +642,7 @@ if cal:
         M(f'loaLo{kk}Cal', num(a['loa_lo'], d)); M(f'loaHi{kk}Cal', num(a['loa_hi'], d))
 # cross-series
 for cfg, nm in [('unett_acc_s42', 'UNETT'), ('unet_acc_s42', 'UNET'), ('lstm_acc_s42', 'LSTM'),
-                ('uwd_acc_s42', 'UWD')]:
+                ('ue120_acc_s42', 'UWD')]:
     fd = by_cfg.get(cfg, {}).get('MKall')
     if fd:
         M('maeCross' + nm, num(fd[1]['test']['mae']))
@@ -843,9 +843,9 @@ cej = f'{OUT}/cal_extra.json'
 if os.path.exists(cej):
     ce = json.load(open(cej))
     for k, nm in [('lodo_unet', 'CalUNET'), ('lodo_unett', 'CalUNETT'), ('lodo_lstm', 'CalLSTM'),
-                  ('lodo_uwd', 'CalUWD'), ('cross_unet', 'CalCrossUNET'),
+                  ('lodo_ue120', 'CalUWD'), ('cross_unet', 'CalCrossUNET'),
                   ('cross_unett', 'CalCrossUNETT'), ('cross_lstm', 'CalCrossLSTM'),
-                  ('cross_uwd', 'CalCrossUWD')]:
+                  ('cross_ue120', 'CalCrossUWD')]:
         if k in ce:
             M('mae' + nm, num(ce[k]['mae'])); M('r' + nm, num(ce[k]['r'], 3))
 
@@ -889,7 +889,7 @@ if cal and cal.get('beats'):
     # (4) paired model comparisons on per-dog MAE
     def perdog(cfg):
         return summary.get(cfg, {}).get('mae_per_dog', {})
-    a_, b_ = perdog('uwd_acc_s42'), perdog('unet_acc_s42')
+    a_, b_ = perdog('ue120_acc_s42'), perdog('unet_acc_s42')
     common = sorted(set(a_) & set(b_))
     if len(common) >= 10:
         da = np.array([a_[d0] for d0 in common]); db = np.array([b_[d0] for d0 in common])
@@ -925,25 +925,25 @@ if hr_t:
     M('hrN', len(hr_t))
 
 # (5) winner-based personalisation (3 seeds) + seed-ensemble + cross-series personalisation
-pers_uwd = {}
+pers_ue120 = {}
 for s in (0, 1, 2, 3, 4):
-    fs_ = sorted(f for f in glob.glob(f'{D}/personal/*_uwd_s{s}.json')
-                 if _re.match(r'^M[KV]\d+_uwd_s\d\.json$', os.path.basename(f)))
+    fs_ = sorted(f for f in glob.glob(f'{D}/personal/*_ue120_s{s}.json')
+                 if _re.match(r'^M[KV]\d+_ue120_s\d\.json$', os.path.basename(f)))
     if len(fs_) >= 15:
         pj2 = [json.load(open(f)) for f in fs_]
-        pers_uwd[s] = {t: float(np.mean([r0[t]['mae'] for r0 in pj2]))
+        pers_ue120[s] = {t: float(np.mean([r0[t]['mae'] for r0 in pj2]))
                        for t in ('frozen', 'frozen_cal', 'personal', 'personal_cal')}
-if pers_uwd:
-    pc = [v['personal_cal'] for v in pers_uwd.values()]
+if pers_ue120:
+    pc = [v['personal_cal'] for v in pers_ue120.values()]
     M('persUwdCal', num(float(np.mean(pc)))); M('persUwdCalSd', num(float(np.std(pc))))
-    M('persUwdFrozCal', num(float(np.mean([v['frozen_cal'] for v in pers_uwd.values()]))))
-    print('pers-uwd per-seed personal_cal:', [round(x, 2) for x in pc])
+    M('persUwdFrozCal', num(float(np.mean([v['frozen_cal'] for v in pers_ue120.values()]))))
+    print('pers-ue120 per-seed personal_cal:', [round(x, 2) for x in pc])
     # seed-ensemble of personalised models
     samp3, beats3 = [], []
     for dog in dogs:
         sts = []
         for s in (0, 1, 2, 3, 4):
-            f = f'{D}/personal/{dog}_uwd_s{s}_stitched.npz'
+            f = f'{D}/personal/{dog}_ue120_s{s}_stitched.npz'
             if os.path.exists(f):
                 sts.append(np.load(f))
         if len(sts) < 3:
@@ -980,8 +980,8 @@ if pers_uwd:
         print('pers-ens cal mae=%.2f sysCCC=%.3f dpmaxCCC=%.3f' %
               (float(np.abs(ay3[0] - ay3[1]).mean()), ag3['sys']['ccc'], ag3['dpmax']['ccc']))
 # adaptation-dose and finetune-epochs ablations (winner, seed 0)
-for pat, nm in [(r'_uwd_s0_af0\.25\.json$', 'PersAfQ'), (r'_uwd_s0_af0\.5\.json$', 'PersAfH'),
-                (r'_uwd_s0_ep10\.json$', 'PersEpTen')]:
+for pat, nm in [(r'_ue120_s0_af0\.25\.json$', 'PersAfQ'), (r'_ue120_s0_af0\.5\.json$', 'PersAfH'),
+                (r'_ue120_s0_ep10\.json$', 'PersEpTen')]:
     fs_ = [f for f in glob.glob(f'{D}/personal/*.json') if _re.search(pat, os.path.basename(f))]
     if len(fs_) >= 15:
         vals = [json.load(open(f))['personal_cal']['mae'] for f in fs_]
@@ -1005,7 +1005,7 @@ lseed = [summary[f'lstm_acc_s{s}']['mae_mean'] for s in (42, 43, 44) if f'lstm_a
 if len(lseed) == 3:
     M('maeLSTMSeedSd', num(float(np.std(lseed))))
 
-xf = sorted(glob.glob(f'{D}/personal/*_uwdx_s0.json'))
+xf = sorted(glob.glob(f'{D}/personal/*_ue120x_s0.json'))
 if xf:
     xj = [json.load(open(f)) for f in xf]
     M('persXFrozCal', num(float(np.mean([r0['frozen_cal']['mae'] for r0 in xj]))))

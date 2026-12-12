@@ -23,7 +23,7 @@ def cal_metrics(rec_pred_pairs):
 
 out = {}
 # (a) LODO calibrated per model
-for model in ['unet', 'unett', 'lstm', 'uwd']:
+for model in ['unet', 'unett', 'lstm', 'ue120']:
     pairs = []
     for r in idx:
         f = f"{D}/runs/{model}_acc_f{r['animal']}_s42/stitched.npz"
@@ -37,7 +37,7 @@ for model in ['unet', 'unett', 'lstm', 'uwd']:
         print('lodo', model, out[f'lodo_{model}'])
 
 # (b) cross-series calibrated
-for model in ['unet', 'unett', 'lstm', 'uwd']:
+for model in ['unet', 'unett', 'lstm', 'ue120']:
     f = f'{D}/runs/{model}_acc_fMKall_s42/stitched.npz'
     if not os.path.exists(f):
         continue

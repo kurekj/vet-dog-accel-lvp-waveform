@@ -1,0 +1,14 @@
+\begin{tabularx}{\textwidth}{lYYYYY}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Pooled over all test samples}} & \multicolumn{2}{c}{\textbf{Per dog (mean $\pm$ SD)}}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}
+\textbf{Model} & \textbf{MAE (mmHg)} & \textbf{RMSE (mmHg)} & \textbf{Pearson $r$} & \textbf{MAE (mmHg)} & \textbf{Pearson $r$}\\
+\midrule
+Ridge (linear) & 30.31 & 34.48 & -- & 29.85 $\pm$ 2.77 & 0.136 $\pm$ 0.352\\
+LSTM & 17.38 & 24.16 & 0.717 & 16.64 $\pm$ 7.94 & 0.788 $\pm$ 0.125\\
+U-Net-T (attention variant) & 25.31 & 33.56 & 0.656 & 24.52 $\pm$ 11.57 & 0.771 $\pm$ 0.254\\
+U-Net (base width) & 18.42 & 24.79 & 0.678 & 17.24 $\pm$ 9.48 & 0.773 $\pm$ 0.264\\
+U-Net-W (selected, width $\times$1.5) & 19.50 & 26.50 & 0.631 & 17.72 $\pm$ 8.80 & 0.758 $\pm$ 0.282\\
+U-Net-W ensemble (5 seeds) & 16.08 & 21.32 & 0.763 & 14.80 $\pm$ 7.50 & 0.856 $\pm$ 0.147\\
+\bottomrule
+\end{tabularx}

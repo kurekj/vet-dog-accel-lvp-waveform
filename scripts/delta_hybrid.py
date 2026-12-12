@@ -1,7 +1,7 @@
 """Two-stage estimator (R1b): waveform SHAPE from the U-Net of the main analysis, waveform SCALE
 (offset and gain relative to the dog's baseline recording) from accelerometer amplitude features.
 
-  shape : 5-seed ensemble of the selected U-Net (prefix uwd), standardised per recording with its
+  shape : 5-seed ensemble of the selected U-Net (prefix ue120), standardised per recording with its
           OWN mean and SD (no reference involved)
   scale : gain  = SD_anchor * exp(g),  offset = mean_anchor + SD_anchor * o
           g = log(SD_rec / SD_anchor), o = (mean_rec - mean_anchor) / SD_anchor are regressed on the
@@ -18,12 +18,13 @@ from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.preprocessing import StandardScaler
 
 P = argparse.ArgumentParser()
-P.add_argument('--prefix', default='uwd')
+P.add_argument('--prefix', default='ue120')
 P.add_argument('--out', default='./analysis_r1b')
 P.add_argument('--B', type=int, default=2000)
 P.add_argument('--exclude', default='')
 A = P.parse_args()
 D = '.'; FS = 500.0
+T0 = 2048        # first scored sample of every recording (same evaluation set as analyze_r1.py)
 os.makedirs(A.out, exist_ok=True)
 idx = list(csv.DictReader(open(f'{D}/prep/index.csv')))
 Z = np.load(f'{D}/prep/canine.npz')
@@ -125,7 +126,7 @@ def boot(an, fn, seed=0):
     return [round(float(np.percentile(vals, 2.5)), 3), round(float(np.percentile(vals, 97.5)), 3)]
 
 
-def beat_rows(pred, rids):
+def beat_rows(pred, rids, t0=T0):          # ANCHOR-FULL: t0=0 gives all cycles (recording used as reference)
     rows = []
     for rid in rids:
         y = Z[f'{rid}_lvp'].astype(float); pk = Z[f'{rid}_beats']
@@ -133,7 +134,7 @@ def beat_rows(pred, rids):
         dy, dp = np.gradient(yl, 1 / FS), np.gradient(pl, 1 / FS)
         for b in range(len(pk) - 1):
             s, e = pk[b], pk[b + 1]
-            if e - s < int(0.2 * FS) or e - s > int(1.5 * FS):
+            if s < t0 or e - s < int(0.2 * FS) or e - s > int(1.5 * FS):
                 continue
             rows.append(dict(animal=META[rid]['animal'], rid=rid, interv=META[rid]['interv'],
                              sys_t=yl[s:e].max(), sys_p=pl[s:e].max(), dpmax_t=dy[s:e].max(), dpmax_p=dp[s:e].max()))
@@ -172,13 +173,17 @@ for kind in ('ridge', 'gbr', 'oracle', 'frozen'):
     for r in rows:
         rm.setdefault(r['rid'], []).append((r['sys_t'], r['sys_p'], r['dpmax_t'], r['dpmax_p']))
     rm = {k: np.mean(np.array(v), 0) for k, v in rm.items()}
+    rmf = {}
+    for r in beat_rows(PRED, sorted({ANCH[d] for d in dogs}), 0):
+        rmf.setdefault(r['rid'], []).append((r['sys_t'], r['sys_p'], r['dpmax_t'], r['dpmax_p']))
+    rmf = {k: np.mean(np.array(v), 0) for k, v in rmf.items()}
     nr = [r for r in rows if r['rid'] in set(na)]
     an = np.array([r['animal'] for r in nr])
     out = dict(wave_mae=float(np.concatenate([np.abs(PRED[r] - Z[f'{r}_lvp']) for r in na]).mean()))
     print(f'\n== shape:{A.prefix} + scale:{kind} ==  non-anchor recs {len(na)}, dogs {len(dogs)}, waveform MAE {out["wave_mae"]:.2f} mmHg')
     for ki, key in ((0, 'sys'), (2, 'dpmax')):
         t = np.array([r[f'{key}_t'] for r in nr]); p = np.array([r[f'{key}_p'] for r in nr])
-        n = np.array([rm[ANCH[r['animal']]][ki] for r in nr]); al = np.arange(len(t))
+        n = np.array([rmf[ANCH[r['animal']]][ki] for r in nr]); al = np.arange(len(t))
         dc = lambda m: ccc(t[m], p[m]) - ccc(t[m], n[m]); dm = lambda m: float(np.abs(p[m] - t[m]).mean() - np.abs(n[m] - t[m]).mean())
         out[f'beat_{key}'] = dict(ccc=ccc(t, p), ccc_ci=boot(an, lambda m: ccc(t[m], p[m])), ccc_null=ccc(t, n), dccc=dc(al), dccc_ci=boot(an, dc),
                                   mae=float(np.abs(p - t).mean()), mae_null=float(np.abs(n - t).mean()), dmae=dm(al), dmae_ci=boot(an, dm),
@@ -188,7 +193,7 @@ for kind in ('ridge', 'gbr', 'oracle', 'frozen'):
               (key, b['ccc'], b['ccc_ci'], b['ccc_null'], b['dccc'], b['dccc_ci'], b['mae'], b['mae_null'], b['dmae'], b['dmae_ci'], b['slope']))
     dl = []
     for rid in na:
-        R, Aa = rm[rid], rm[ANCH[META[rid]['animal']]]
+        R, Aa = rm[rid], rmf[ANCH[META[rid]['animal']]]
         dl.append(dict(rid=rid, animal=META[rid]['animal'], interv=META[rid]['interv'], dsys_t=R[0] - Aa[0], dsys_p=R[1] - Aa[1],
                        ddp_t=100 * (R[2] - Aa[2]) / Aa[2], ddp_p=100 * (R[3] - Aa[3]) / Aa[3]))
     ad = np.array([d['animal'] for d in dl])

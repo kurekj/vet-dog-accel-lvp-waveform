@@ -80,8 +80,8 @@ EMB_CACHE = {}
 
 def fold_embs(fold):
     if fold not in EMB_CACHE:
-        ck = f'{D}/runs/uwd_acc_f{fold}_s42/best.pt'
-        model = models.build('unet', 3, width=1.5).to(dev)
+        ck = f'{D}/runs/ue120_acc_f{fold}_s42/best.pt'
+        model = models.build('unet', 3, width=1.0).to(dev)
         model.load_state_dict(torch.load(ck))
         EMB_CACHE[fold] = embed_all(model)
         del model

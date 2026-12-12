@@ -1,4 +1,4 @@
-"""Revision (R1) analyses requested by the reviewers.  CPU only; run in the work directory:
+"""Revision (R1) analyses requested by the reviewers.  CPU only; run on the training machine:
     venv/bin/python analyze_r1.py
 Reads the existing LODO predictions (runs/*/stitched.npz, personal/*_stitched.npz), the
 streaming predictions written by eval_stream.py and writes everything to analysis_r1/:
@@ -30,6 +30,7 @@ FIG = f'{OUT}/figs'
 os.makedirs(FIG, exist_ok=True)
 FS = 500.0
 K2 = int(2 * FS)
+T0 = 2048                   # first scored sample of every recording (one evaluation set for all results)
 WIN = 2048                  # network window; start-up period of streaming inference
 SEEDS = (42, 43, 44, 45, 46)
 B = 2000
@@ -160,8 +161,9 @@ def calibrate(preds, scheme, causal=False):
 
 
 # ---------------------------------------------------------------- beats
-def beat_rows(pc, rids, causal=False):
-    """indices per REFERENCE beat (fiducials from the measured LVP)."""
+def beat_rows(pc, rids, causal=False, t0=None):
+    """indices per REFERENCE beat (fiducials from the measured LVP).  ANCHOR-FULL: t0=0 gives all cycles."""
+    t0 = T0 if t0 is None else t0
     rows = []
     for rid in rids:
         y = Z[f'{rid}_lvp'].astype(float); pk = Z[f'{rid}_beats']
@@ -169,7 +171,7 @@ def beat_rows(pc, rids, causal=False):
         dy, dp = np.gradient(yl, 1 / FS), np.gradient(pl, 1 / FS)
         for b in range(len(pk) - 1):
             s, e = pk[b], pk[b + 1]
-            if e - s < int(0.2 * FS) or e - s > int(1.5 * FS):
+            if s < t0 or e - s < int(0.2 * FS) or e - s > int(1.5 * FS):
                 continue
             rows.append(dict(animal=META[rid]['animal'], rid=rid, interv=META[rid]['interv'], beat=b, pos=int(s),
                              sys_t=float(yl[s:e].max()), sys_p=float(pl[s:e].max()),
@@ -258,6 +260,7 @@ def beat_rows_detected(pc, rids, causal=True, tol=0.1, t0=0):
 
 
 def wave(pc, rids, k0=0):
+    k0 = max(k0, T0)
     ay = np.concatenate([np.stack([Z[f'{rid}_lvp'].astype(float)[k0:], pc[rid][k0:]]) for rid in rids], 1)
     per = {}
     for rid in rids:
@@ -272,7 +275,7 @@ def tier(preds, scheme, rids, causal=False, detected=False, ci=True, keep=False,
                  keep only recordings for which the prefix null predictor is defined (OKREC).
        t0      : exclude everything before sample t0 (start-up of streaming inference)."""
     pc, par = calibrate(preds, scheme, causal)
-    k0 = max(K2 if skip_cal else 0, t0)
+    k0 = max(K2 if skip_cal else 0, t0, T0)
     res = wave(pc, rids, k0)
     if detected:
         rows, ds, _ = beat_rows_detected(pc, rids, causal, t0=k0)
@@ -309,13 +312,19 @@ def f0(x): return '%.0f' % x
 # =====================================================================================
 # A. calibration tiers (population ensemble, original pipeline)
 # =====================================================================================
-P0, n0 = ens_overlap('uwd')
+P0, n0 = ens_overlap('ue120')
 assert P0 is not None
 REF = {rid: Z[f'{rid}_lvp'].astype(float) for rid in ALL}
 ref_rows = beat_rows(REF, ALL)
 by_rec = {}
 for b in ref_rows:
     by_rec.setdefault(b['rid'], []).append(b)
+# a recording that serves as REFERENCE (anchor, baseline) contributes all its cycles; T0 limits scored cycles only
+ref_rows_full = beat_rows(REF, ALL, t0=0)
+by_rec_full = {}
+for b in ref_rows_full:
+    by_rec_full.setdefault(b['rid'], []).append(b)
+AREC = sorted({ANCH[META[r]['animal']] for r in ALL})
 # reference indices measured STRICTLY within the first 2 s of a recording: the trace is cut at
 # 2 s before filtering and only cycles that end before 2 s are used.
 PREFIX = {}
@@ -329,6 +338,9 @@ for rid in ALL:
         PREFIX[rid] = np.mean(np.array(vals), axis=0)
 OKREC = set(PREFIX)
 S['n_prefix_recs'] = len(OKREC)
+S['eval_t0_s'] = T0 / FS; S['n_eval_beats_all'] = len(ref_rows); S['n_eval_beats_nonanchor'] = len([b for b in ref_rows if b['rid'] in NONANCH])
+S['n_recs'] = len(ALL); S['n_dogs'] = len(dogs)
+S['anchor_cycles'] = {a: len(by_rec_full.get(a, [])) for a in AREC}; S['n_anchor_cycles'] = int(sum(S['anchor_cycles'].values()))
 print('recordings with >=1 complete reference cycle in the first 2 s:', len(OKREC), 'of', len(ALL), flush=True)
 S['ens_seeds'] = n0
 print('population ensemble seeds:', n0, flush=True)
@@ -368,7 +380,7 @@ def null_rows(mode, rids):
             vals = dict(zip(('sys', 'dia', 'dpmax', 'dpmin'), PREFIX[rid]))
             ev = [b for b in bb if b['pos'] >= K2]
         else:
-            calb = by_rec.get(ANCH[META[rid]['animal']], [])
+            calb = by_rec_full.get(ANCH[META[rid]['animal']], [])
             if not calb:
                 continue
             vals = {k: float(np.mean([c[f'{k}_t'] for c in calb])) for k in ('sys', 'dia', 'dpmax', 'dpmin')}
@@ -417,9 +429,10 @@ for k_ in ('all_rec_meansd', 'all_rec_meansd_post', 'null_rec_all', 'null_base_n
     print(k_, 'sysCCC %.3f dpCCC %.3f sysMAE %.2f dpMAE %.0f' % (T[k_]['sys']['ccc'], T[k_]['dpmax']['ccc'], T[k_]['sys']['mae'], T[k_]['dpmax']['mae']), flush=True)
 
 # personalised ensemble (fine-tuned on the dog's baseline recording(s)); NO further calibration
-PP = {}
+PP = {}; NPSEED = {}
 for dog in dogs:
-    sts = [np.load(f) for f in sorted(glob.glob(f'{D}/personal/{dog}_uwd_s[0-4]_stitched.npz'))]
+    sts = [np.load(f) for f in sorted(glob.glob(f'{D}/personal/{dog}_ue120_s[0-4]_stitched.npz'))]
+    NPSEED[dog] = len(sts)
     if len(sts) >= 3:
         for rid in sts[0].files:
             PP[rid] = np.mean([s[rid].astype(float) for s in sts], axis=0)
@@ -429,7 +442,7 @@ T['pers_rec_meansd'] = tier(PP, 'rec_meansd', PERS)
 T['pop_on_pers_none'] = tier(P0, 'none', PERS)
 T['pop_on_pers_base'] = tier(P0, 'base_meansd_full', PERS)
 save_rows(T['pers_none']['_rows'], 'beats_personalised_nocal.csv')
-S['n_pers_recs'] = len(PERS); S['n_pers_dogs'] = len(set(META[r]['animal'] for r in PERS))
+S['pers_runs_per_dog'] = NPSEED; S['n_pers_recs'] = len(PERS); S['n_pers_dogs'] = len(set(META[r]['animal'] for r in PERS))
 _nb = [sum(1 for r in idx if r['animal'] == d and r['interv'] == 'baseline') for d in dogs]
 S['n_baseline_recs'] = dict(total=int(sum(_nb)), dogs_with_1=int(sum(x == 1 for x in _nb)), dogs_with_2=int(sum(x == 2 for x in _nb)), dogs_with_3=int(sum(x == 3 for x in _nb)))
 S['n_nonanchor_recs'] = len(NONANCH)
@@ -518,11 +531,12 @@ def delta_stats(dl):
     return res
 
 
-def deltas_population(preds, scheme, causal=False, detected=False, t0=0):
+def deltas_population(preds, scheme, causal=False, detected=False, t0=0, ta=0):
     """Recording-level change from the anchor recording.  With detected=True the estimated
     side averages ALL cycles detected in the estimate (no reference involved); the measured
     side always averages the reference cycles."""
     pc, _ = calibrate(preds, scheme, causal)
+    t0 = max(t0, T0)
     if detected:
         est, tru = {}, {}
         for r in beat_rows_detected(pc, ALL, causal, t0=t0)[2]:
@@ -538,12 +552,22 @@ def deltas_population(preds, scheme, causal=False, detected=False, t0=0):
                 rm[rid] = np.array([t_[0], e_[0], t_[1], e_[1]])
     else:
         rm = rec_means([r for r in beat_rows(pc, ALL, causal) if r['pos'] >= t0])
+    # anchor reference: measured mean over ALL cycles of the anchor recording; estimated mean over all its
+    # cycles for which an estimate exists (ta = start-up of streaming inference, 0 for offline inference)
+    if detected:
+        ea = {}
+        for r in beat_rows_detected(pc, AREC, causal, t0=ta)[2]:
+            ea.setdefault(r['rid'], []).append((r['sys_p'], r['dpmax_p']))
+        ea = {k: np.mean(np.array(v), axis=0) for k, v in ea.items()}
+    else:
+        ea = {k: v[[1, 3]] for k, v in rec_means([r for r in beat_rows(pc, AREC, causal, t0=0) if r['pos'] >= ta]).items()}
+    ma = {k: v[[0, 2]] for k, v in rec_means(ref_rows_full).items()}
     dl = []
     for rid in NONANCH:
         a = ANCH[META[rid]['animal']]
-        if rid not in rm or a not in rm:
+        if rid not in rm or a not in ea or a not in ma:
             continue
-        R, A = rm[rid], rm[a]
+        R = rm[rid]; A = np.array([ma[a][0], ea[a][0], ma[a][1], ea[a][1]])
         dl.append(dict(animal=META[rid]['animal'], rid=rid, interv=META[rid]['interv'],
                        dsys_t=R[0] - A[0], dsys_p=R[1] - A[1], ddp_t=R[2] - A[2], ddp_p=R[3] - A[3],
                        ddp_pct_t=100 * (R[2] - A[2]) / A[2], ddp_pct_p=100 * (R[3] - A[3]) / A[3]))
@@ -556,7 +580,7 @@ DL['pop_none'] = deltas_population(P0, 'none')
 # Personalised models were fine-tuned on ALL baseline recordings of a dog, so their reference
 # level is the measured mean over those recordings (the invasive reference that was available
 # for fine-tuning); measured and estimated change are both taken relative to it.
-rm_ref = rec_means(ref_rows)
+rm_ref = rec_means(ref_rows_full)
 rm_p = rec_means(T['pers_none']['_rows'])
 rm_pop = rec_means(beat_rows(T['na_base_meansd_full']['_pc'], ALL))
 
@@ -672,7 +696,7 @@ def rt_row(label, prep, infer, look, preds, causal, detected):
     a = tier(preds, 'rec_meansd', ALL, causal, detected, t0=WIN)
     b = tier(preds, 'base_meansd_full', NONANCH, causal, detected, t0=WIN)
     u = tier(preds, 'none', ALL, causal, False, ci=False, t0=WIN)
-    dl_ = delta_stats(deltas_population(preds, 'base_meansd_full', causal, detected, t0=WIN))
+    dl_ = delta_stats(deltas_population(preds, 'base_meansd_full', causal, detected, t0=WIN, ta=WIN if infer == 'streaming' else 0))
     e = dict(label=label, prep=prep, infer=infer, look=look, causal_lp=causal, detected=detected,
              uncal=strip(u), rec=strip(a), base=strip(b), delta=dl_)
     RT.append(e)
@@ -681,7 +705,7 @@ def rt_row(label, prep, infer, look, preds, causal, detected):
            dl_['dsys']['r'], dl_['ddp_pct']['r']), flush=True)
 
 
-sj_ = f'{OUT}/stream_uwd_seeds.json'
+sj_ = f'{OUT}/stream_ue120_seeds.json'
 HOP = json.load(open(sj_)).get('hop', 128) if os.path.exists(sj_) else 16
 S['stream_hop'] = HOP
 
@@ -692,8 +716,8 @@ def look_s(L_):
 
 rt_row('submitted', 'zero-phase, per-recording', 'overlap-averaged', 'up to 4.1 s', P0, False, False)
 for L_ in (0, 128, 256):
-    rt_row(f'orig_stream_L{L_}', 'zero-phase, per-recording', 'streaming', look_s(L_), stream_preds('uwd', f'L{L_}'), False, False)
-for pref, nm in [('uwdc', 'causal, expanding'), ('uwdb', 'causal, baseline-anchored')]:
+    rt_row(f'orig_stream_L{L_}', 'zero-phase, per-recording', 'streaming', look_s(L_), stream_preds('ue120', f'L{L_}'), False, False)
+for pref, nm in [('ue120c', 'causal, expanding'), ('ue120b', 'causal, baseline-anchored')]:
     Pov, nseed = ens_overlap(pref)
     S[f'seeds_{pref}'] = nseed
     if Pov is None:
@@ -706,10 +730,10 @@ for pref, nm in [('uwdc', 'causal, expanding'), ('uwdb', 'causal, baseline-ancho
 # beats detected from the estimate for the submitted pipeline too (isolates Reviewer 3.3)
 rt_row('submitted_detected', 'zero-phase, per-recording', 'overlap-averaged', 'up to 4.1 s', P0, False, True)
 S['rt'] = RT
-NEED = ['submitted', 'submitted_detected', 'orig_stream_L0', 'uwdc_overlap', 'uwdc_stream_L256', 'uwdc_stream_L128',
-        'uwdc_stream_L0', 'uwdc_stream_L128_rt', 'uwdc_stream_L0_rt', 'uwdb_overlap', 'uwdb_stream_L128_rt']
+NEED = ['submitted', 'submitted_detected', 'orig_stream_L0', 'ue120c_overlap', 'ue120c_stream_L256', 'ue120c_stream_L128',
+        'ue120c_stream_L0', 'ue120c_stream_L128_rt', 'ue120c_stream_L0_rt', 'ue120b_overlap', 'ue120b_stream_L128_rt']
 S['complete'] = dict(missing_rt_rows=[l for l in NEED if l not in {e['label'] for e in RT}],
-                     seeds_uwdc=S.get('seeds_uwdc', 0), seeds_uwdb=S.get('seeds_uwdb', 0))
+                     seeds_ue120c=S.get('seeds_ue120c', 0), seeds_ue120b=S.get('seeds_ue120b', 0))
 
 L = [r'\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.1cm}YYYYYYY}', r'\toprule',
      r' & & & & \multicolumn{3}{c}{\textbf{Re-calibrated per recording}} & \multicolumn{2}{c}{\textbf{Once-per-dog baseline}}\\',
@@ -863,7 +887,7 @@ if os.path.exists(rtz):
 # consistent main table: pooled AND per-dog statistics for every model (Reviewer 3.4;
 # the submitted Table 1 mixed per-dog means for single models with pooled values for the ensemble)
 def model_stats(preds):
-    y = {rid: Z[f'{rid}_lvp'].astype(float) for rid in ALL}
+    y = {rid: Z[f'{rid}_lvp'].astype(float)[T0:] for rid in ALL}; preds = {rid: preds[rid][T0:] for rid in ALL}
     ay = np.concatenate([np.stack([y[r], preds[r]]) for r in ALL], 1)
     pm, pr_ = [], []
     for dg in dogs:
@@ -872,7 +896,8 @@ def model_stats(preds):
         pm.append(float(np.abs(a[0] - a[1]).mean())); pr_.append(float(np.corrcoef(a[0], a[1])[0, 1]))
     return dict(mae=float(np.abs(ay[0] - ay[1]).mean()), rmse=float(np.sqrt(((ay[0] - ay[1]) ** 2).mean())),
                 r=float(np.corrcoef(ay[0], ay[1])[0, 1]), dog_mae=float(np.mean(pm)), dog_mae_sd=float(np.std(pm)),
-                dog_r=float(np.mean(pr_)), dog_r_sd=float(np.std(pr_)))
+                dog_r=float(np.mean(pr_)), dog_r_sd=float(np.std(pr_)),
+                per_dog={dg: [pm[i], pr_[i]] for i, dg in enumerate(dogs)})   # PER-DOG-EXPORT
 
 
 def single(prefix, seed=42):
@@ -896,14 +921,26 @@ if len(rd) == len(dogs):
                        rmse=float(np.sqrt((n_ * np.array([x['rmse'] for x in rd]) ** 2).sum() / n_.sum())), r=None,
                        dog_mae=float(np.mean([x['mae'] for x in rd])), dog_mae_sd=float(np.std([x['mae'] for x in rd])),
                        dog_r=float(np.mean([x['r'] for x in rd])), dog_r_sd=float(np.std([x['r'] for x in rd])))
-for nm, pref in [('lstm', 'lstm'), ('unett', 'unett'), ('unet', 'unet'), ('uwd', 'uwd')]:
+for nm, pref in [('lstm', 'lstm'), ('unett', 'unett'), ('unet', 'unet'), ('uwd', 'uwd'), ('ue120', 'ue120')]:
     sp_ = single(pref)
     if sp_:
         MT[nm] = model_stats(sp_)
 MT['ens'] = model_stats(P0)
 S['main_table'] = MT
+# OVERLAY-T0: traces of the ensemble for the dogs with the lowest, median and highest error scored from T0
+_pd = MT['ens']['per_dog']; _o = sorted(_pd, key=lambda d: _pd[d][0]); _picks = [_o[0], _o[len(_o) // 2], _o[-1]]
+fig, axs = plt.subplots(3, 1, figsize=(6.8, 4.2), sharex=True); S['overlay'] = []
+for ax, dog in zip(axs, _picks):
+    _rr = [r for r in ALL if META[r]['animal'] == dog]; _ok = [r for r in _rr if len(Z[f'{r}_lvp']) >= T0 + int(8 * FS)]
+    rid = _ok[0] if _ok else max(_rr, key=lambda r: len(Z[f'{r}_lvp']))
+    y = Z[f'{rid}_lvp'].astype(float); e = min(len(y), T0 + int(8 * FS)); t = T0 / FS + np.arange(e - T0) / FS
+    ax.plot(t, y[T0:e], color='k', lw=0.9, label='measured'); ax.plot(t, P0[rid][T0:e], color='#0072B2', lw=0.9, label='estimated')
+    ax.set_ylabel('LVP (mmHg)'); ax.set_title(f'{dog} (MAE {_pd[dog][0]:.1f} mmHg)', loc='right', fontsize=7, pad=2)
+    S['overlay'].append(dict(dog=dog, rid=rid, interv=META[rid]['interv'], dog_mae=_pd[dog][0], t0_s=T0 / FS, t1_s=e / FS))
+axs[0].legend(frameon=False, ncols=2, loc='lower left', bbox_to_anchor=(0, 1.0), borderaxespad=0); axs[-1].set_xlabel('Time in the recording (s)')
+fig.tight_layout(); fig.savefig(f'{FIG}/fig_overlay_r2.pdf'); plt.close(fig)
 LAB = [('ridge', 'Ridge (linear)'), ('lstm', 'LSTM'), ('unett', 'U-Net-T (attention variant)'), ('unet', 'U-Net (base width)'),
-       ('uwd', 'U-Net-W (selected, width $\\times$1.5)'), ('ens', 'U-Net-W ensemble (%d seeds)' % n0)]
+       ('uwd', 'U-Net, width $\\times$1.5'), ('ue120', 'U-Net (selected, 120 epochs)'), ('ens', 'Selected U-Net ensemble (%d seeds)' % n0)]
 L = [r'\begin{tabularx}{\textwidth}{lYYYYY}', r'\toprule',
      r' & \multicolumn{3}{c}{\textbf{Pooled over all test samples}} & \multicolumn{2}{c}{\textbf{Per dog (mean $\pm$ SD)}}\\',
      r'\cmidrule(lr){2-4}\cmidrule(lr){5-6}',
@@ -955,7 +992,7 @@ for key in ('sys', 'dpmax'):
     within = sum(((np.array(v) - np.mean(v)) ** 2).sum() for v in byr.values())
     vf[key] = float(100 * within / ((allv - allv.mean()) ** 2).sum())
 S['within_recording_variance_pct'] = vf
-tw = [json.load(open(f))['train_windows'] for f in glob.glob(f'{RUNS}/uwd_acc_fM*_s42/metrics.json') if 'MKall' not in f]
+tw = [json.load(open(f))['train_windows'] for f in glob.glob(f'{RUNS}/ue120_acc_fM*_s42/metrics.json') if 'MKall' not in f]
 S['train_windows'] = dict(median=float(np.median(tw)), min=int(min(tw)), max=int(max(tw)), n=len(tw))
 S['n_fiducials'] = int(sum(len(Z[f'{r}_beats']) for r in ALL)); S['n_intervals'] = int(sum(max(len(Z[f'{r}_beats']) - 1, 0) for r in ALL))
 
@@ -979,6 +1016,6 @@ S['tiers'] = {k: strip(v) for k, v in T.items()}
 json.dump(S, open(f'{OUT}/r1_summary.json', 'w'), indent=1)
 print('R1 analysis done ->', OUT)
 c_ = S['complete']
-if c_['missing_rt_rows'] or c_['seeds_uwdc'] < len(SEEDS) or c_['seeds_uwdb'] < len(SEEDS):
+if c_['missing_rt_rows'] or c_['seeds_ue120c'] < len(SEEDS) or c_['seeds_ue120b'] < len(SEEDS):
     print('INCOMPLETE:', json.dumps(c_))
     sys.exit(0 if os.environ.get('R1_PREVIEW') else 3)

@@ -1,0 +1,27 @@
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.1cm}YYYYYYY}
+\toprule
+ & & & & \multicolumn{3}{c}{\textbf{Re-calibrated per recording}} & \multicolumn{2}{c}{\textbf{Once-per-dog baseline}}\\
+\cmidrule(lr){5-7}\cmidrule(lr){8-9}
+\textbf{Input conditioning} & \textbf{Inference} & \textbf{Look-ahead} & \textbf{Beats from} & \textbf{MAE} & \textbf{Sys.\ CCC} & \textbf{dP/dt$_{max}$ CCC} & \textbf{Sys.\ CCC} & \textbf{dP/dt$_{max}$ CCC}\\
+\midrule
+zero-phase, per-recording & overlap-averaged & up to 4.1 s & reference & 9.01 & 0.785 & 0.667 & 0.209 & 0.175\\ % submitted
+zero-phase, per-recording & streaming & 0.00--0.03 s & reference & 12.32 & 0.684 & 0.359 & 0.262 & 0.099\\ % orig_stream_L0
+zero-phase, per-recording & streaming & 0.26--0.29 s & reference & 9.02 & 0.786 & 0.641 & 0.194 & 0.139\\ % orig_stream_L128
+zero-phase, per-recording & streaming & 0.51--0.54 s & reference & 8.96 & 0.781 & 0.683 & 0.202 & 0.185\\ % orig_stream_L256
+causal, expanding & overlap-averaged & up to 4.1 s & reference & 9.08 & 0.690 & 0.625 & 0.195 & 0.054\\ % uwdc_overlap
+causal, expanding & streaming & 0.00--0.03 s & reference & 13.21 & 0.548 & 0.282 & 0.286 & 0.014\\ % uwdc_stream_L0
+causal, expanding & streaming, causal 30 Hz & 0.00--0.03 s & estimate & 13.21 & 0.635 & 0.306 & 0.342 & 0.048\\ % uwdc_stream_L0_rt
+causal, expanding & streaming & 0.26--0.29 s & reference & 9.20 & 0.693 & 0.592 & 0.186 & 0.028\\ % uwdc_stream_L128
+causal, expanding & streaming, causal 30 Hz & 0.26--0.29 s & estimate & 9.20 & 0.738 & 0.593 & 0.204 & 0.031\\ % uwdc_stream_L128_rt
+causal, expanding & streaming & 0.51--0.54 s & reference & 9.08 & 0.685 & 0.637 & 0.200 & 0.070\\ % uwdc_stream_L256
+causal, expanding & streaming, causal 30 Hz & 0.51--0.54 s & estimate & 9.08 & 0.753 & 0.634 & 0.237 & 0.075\\ % uwdc_stream_L256_rt
+causal, baseline-anchored & overlap-averaged & up to 4.1 s & reference & 8.03 & 0.744 & 0.647 & 0.189 & 0.263\\ % uwdb_overlap
+causal, baseline-anchored & streaming & 0.00--0.03 s & reference & 12.10 & 0.649 & 0.330 & 0.324 & 0.105\\ % uwdb_stream_L0
+causal, baseline-anchored & streaming, causal 30 Hz & 0.00--0.03 s & estimate & 12.10 & 0.720 & 0.370 & 0.423 & 0.098\\ % uwdb_stream_L0_rt
+causal, baseline-anchored & streaming & 0.26--0.29 s & reference & 8.21 & 0.742 & 0.625 & 0.176 & 0.242\\ % uwdb_stream_L128
+causal, baseline-anchored & streaming, causal 30 Hz & 0.26--0.29 s & estimate & 8.21 & 0.790 & 0.625 & 0.175 & 0.243\\ % uwdb_stream_L128_rt
+causal, baseline-anchored & streaming & 0.51--0.54 s & reference & 8.02 & 0.739 & 0.653 & 0.185 & 0.264\\ % uwdb_stream_L256
+causal, baseline-anchored & streaming, causal 30 Hz & 0.51--0.54 s & estimate & 8.02 & 0.768 & 0.653 & 0.180 & 0.248\\ % uwdb_stream_L256_rt
+zero-phase, per-recording & overlap-averaged & up to 4.1 s & estimate & 9.01 & 0.800 & 0.648 & 0.180 & 0.172\\ % submitted_detected
+\bottomrule
+\end{tabularx}

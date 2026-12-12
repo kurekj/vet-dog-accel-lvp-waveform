@@ -10,13 +10,14 @@ import numpy as np
 from scipy.signal import butter, filtfilt
 
 P = argparse.ArgumentParser()
-P.add_argument('--prefix', default='uwdr')
+P.add_argument('--prefix', default='ue120r')
 P.add_argument('--seeds', default='42,43,44,45,46')
 P.add_argument('--out', default='./analysis_r1b')
 P.add_argument('--B', type=int, default=2000)
 P.add_argument('--exclude', default='', help='dogs left out of scoring (e.g. MV19,MV20)')
 A = P.parse_args()
 D = '.'; FS = 500.0
+T0 = 2048        # first scored sample of every recording (same evaluation set as analyze_r1.py)
 os.makedirs(A.out, exist_ok=True)
 idx = list(csv.DictReader(open(f'{D}/prep/index.csv')))
 Z = np.load(f'{D}/prep/canine.npz')
@@ -59,7 +60,7 @@ for d in dogs:
         PR[rid] = np.mean([z[rid] for z in zs], axis=0).astype(float)
 
 
-def beat_rows(rids):
+def beat_rows(rids, t0=T0):          # ANCHOR-FULL: t0=0 gives all cycles (recording used as reference)
     rows = []
     for rid in rids:
         y = Z[f'{rid}_lvp'].astype(float); pk = Z[f'{rid}_beats']
@@ -67,7 +68,7 @@ def beat_rows(rids):
         dy, dp = np.gradient(yl, 1 / FS), np.gradient(pl, 1 / FS)
         for b in range(len(pk) - 1):
             s, e = pk[b], pk[b + 1]
-            if e - s < int(0.2 * FS) or e - s > int(1.5 * FS):
+            if s < t0 or e - s < int(0.2 * FS) or e - s > int(1.5 * FS):
                 continue
             rows.append(dict(animal=META[rid]['animal'], rid=rid, interv=META[rid]['interv'], beat=b,
                              sys_t=yl[s:e].max(), sys_p=pl[s:e].max(), dpmax_t=dy[s:e].max(), dpmax_p=dp[s:e].max()))
@@ -79,6 +80,10 @@ by = {}
 for r in rows:
     by.setdefault(r['rid'], []).append(r)
 RM = {rid: {k: float(np.mean([b[k] for b in v])) for k in ('sys_t', 'sys_p', 'dpmax_t', 'dpmax_p')} for rid, v in by.items()}
+byf = {}
+for r in beat_rows(sorted({ANCH[META[r]['animal']] for r in ALL}), 0):
+    byf.setdefault(r['rid'], []).append(r)
+RMF = {rid: {k: float(np.mean([b[k] for b in v])) for k in ('sys_t', 'sys_p', 'dpmax_t', 'dpmax_p')} for rid, v in byf.items()}
 S = dict(prefix=A.prefix, seeds=seeds, n_dogs=len(dogs), n_nonanchor=len(NONANCH), excluded=sorted(EXC))
 
 # ---- waveform
@@ -92,7 +97,7 @@ na = [r for r in rows if r['rid'] in set(NONANCH)]
 an = np.array([r['animal'] for r in na])
 for key, unit in (('sys', 'mmHg'), ('dpmax', 'mmHg/s')):
     t = np.array([r[f'{key}_t'] for r in na]); p = np.array([r[f'{key}_p'] for r in na])
-    n = np.array([RM[ANCH[r['animal']]][f'{key}_t'] for r in na])
+    n = np.array([RMF[ANCH[r['animal']]][f'{key}_t'] for r in na])
     dc = lambda m: ccc(t[m], p[m]) - ccc(t[m], n[m])
     dm = lambda m: float(np.abs(p[m] - t[m]).mean() - np.abs(n[m] - t[m]).mean())
     al = np.arange(len(t))
@@ -106,7 +111,7 @@ for key, unit in (('sys', 'mmHg'), ('dpmax', 'mmHg/s')):
 # ---- change from baseline, recording level
 dl = []
 for rid in NONANCH:
-    R, Aa = RM[rid], RM[ANCH[META[rid]['animal']]]
+    R, Aa = RM[rid], RMF[ANCH[META[rid]['animal']]]
     dl.append(dict(rid=rid, animal=META[rid]['animal'], interv=META[rid]['interv'],
                    dsys_t=R['sys_t'] - Aa['sys_t'], dsys_p=R['sys_p'] - Aa['sys_t'],
                    dsys_pp=R['sys_p'] - Aa['sys_p'],

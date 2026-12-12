@@ -1,5 +1,5 @@
-"""R1c post hoc control analyses; every output is reported.
-A. anchor choice: once-per-dog calibration of the uwd ensemble with the dog's anchor baseline drawn
+"""R1c control analyses. Protocol fixed before any result was seen; every output is reported.
+A. anchor choice: once-per-dog calibration of the ue120 ensemble with the dog's anchor baseline drawn
    at random among all its baseline recordings (500 draws); no-change null scored identically.
 B. feature model of delta_feat.py (same CV, ridge and gbr) with feature subsets:
    all / period (cycle length only) / noperiod (all but period, acpk).
@@ -8,6 +8,7 @@ C. the predictions of B scored on all non-anchor recordings and without dobutami
 """
 import sys, json, csv
 import numpy as np
+# ANCHOR-FULL (a recording used as anchor contributes all its cycles).  T0 = 2048: first scored sample of every recording (same evaluation set as analyze_r1.py)
 SRC = open('./delta_feat.py').read().split("KINDS = ['amp'")[0]
 OUT = './analysis_r1c'
 sys.argv = ['delta_feat', '--out', OUT] + sys.argv[1:]
@@ -16,7 +17,7 @@ R = {'excluded': sorted(EXC)}
 NAME = {'all': FN, 'period': ['period'], 'noperiod': [k for k in FN if k not in ('period', 'acpk')]}
 NA = [r for d in dogs for r in recs_of[d] if r != ANCH[d]]
 an = np.array([META[r]['animal'] for r in NA]); iv = np.array([META[r]['interv'] for r in NA])
-g = lambda q: np.array([TR[r][q] for r in NA]); ga = lambda q: np.array([TR[ANCH[d]][q] for d in an])
+g = lambda q: np.array([TR[r][q] for r in NA]); ga = lambda q: np.array([TRF[ANCH[d]][q] for d in an])
 truth_d = {'dp': 100 * (g('dp') / ga('dp') - 1), 'sys': g('sys') - ga('sys')}
 keep = {'all_recs': np.arange(len(NA)), 'no_dobutamine': np.where(~np.isin(iv, ['dobutamine', 'lbbbdob']))[0]}
 def score(t, p, a):
@@ -47,22 +48,22 @@ for sub, names in NAME.items():
                 R[f'B_{sub}_{kind}_{s}_{q}'] = score(truth_d[q][m], pd[q][m], an[m])
 # A
 runs = './runs'
-raw = {}; stat = {}
+raw = {}; stat = {}; RAWF = {}
 for d in dogs:
-    zs = [np.load(f'{runs}/uwd_acc_f{d}_s{s}/stitched.npz') for s in (42, 43, 44, 45, 46)]
+    zs = [np.load(f'{runs}/ue120_acc_f{d}_s{s}/stitched.npz') for s in (42, 43, 44, 45, 46)]
     for r in recs_of[d]:
         p = np.mean([z[r].astype(float) for z in zs], 0); y = Z[f'{r}_lvp'].astype(float)
         stat[r] = (y.mean(), y.std(), p.mean(), p.std()); pl = lp(p, 30.0); dy = np.gradient(pl, 1 / FS)
         pk = Z[f'{r}_beats']; o = []
         for s, e in zip(pk[:-1], pk[1:]):
-            if int(.2 * FS) <= e - s <= int(1.5 * FS): o.append((pl[s:e].max(), dy[s:e].max()))
-        raw[r] = np.array(o)
+            if int(.2 * FS) <= e - s <= int(1.5 * FS): o.append((pl[s:e].max(), dy[s:e].max(), s))
+        o = np.array(o); raw[r] = o[o[:, 2] >= 2048, :2]; RAWF[r] = o[:, :2]
 bl = {d: [r for r in recs_of[d] if META[r]['interv'] == 'baseline'] for d in dogs}
 def anch_eval(anc):
     T, P, N, dt, dp = [], [], [], [], []
     for d in dogs:
         a = anc[d]; ym, ys, pm, ps = stat[a]; k = float(np.clip(ys / ps, .33, 3)); b = ym - k * pm
-        ref = TR[a]['beats'][:, :2].mean(0); pa = (raw[a] * k + [b, 0]).mean(0)
+        ref = TRF[a]['beats'][:, :2].mean(0); pa = (RAWF[a] * k + [b, 0]).mean(0)
         for r in recs_of[d]:
             if r == a: continue
             t = TR[r]['beats'][:, :2]; p = raw[r] * k + [b, 0]

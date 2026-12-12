@@ -11,9 +11,9 @@ EXCLUDED from the streaming scores by analyze_r1.py.  End of recording: the last
 samples are taken from the final window and thus have less than L look-ahead.
 Seed models are averaged (deep ensemble).
 
-Usage: eval_stream.py --prefix uwdc --rt c        (causal inputs, expanding norm)
-       eval_stream.py --prefix uwdb --rt b        (causal inputs, anchored norm)
-       eval_stream.py --prefix uwd                (original inputs; inference-only ablation)
+Usage: eval_stream.py --prefix ue120c --rt c        (causal inputs, expanding norm)
+       eval_stream.py --prefix ue120b --rt b        (causal inputs, anchored norm)
+       eval_stream.py --prefix ue120                (original inputs; inference-only ablation)
 Writes analysis_r1/stream_{prefix}.npz with keys {rid}_L{L} and {rid}_ov (standard
 overlap-averaged stitching of the same ensemble, for reference).
 """
@@ -26,7 +26,7 @@ import models
 P = argparse.ArgumentParser()
 P.add_argument('--prefix', required=True)
 P.add_argument('--rt', default=None, choices=['c', 'b'])
-P.add_argument('--width', type=float, default=1.5)
+P.add_argument('--width', type=float, default=1.0)
 P.add_argument('--seeds', default='42,43,44,45,46')
 P.add_argument('--hop', type=int, default=16)
 P.add_argument('--look', default='0,128,256')

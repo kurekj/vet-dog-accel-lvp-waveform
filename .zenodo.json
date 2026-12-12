@@ -1,0 +1,32 @@
+{
+ "title": "Deep learning estimation of the left ventricular pressure waveform from an epicardial accelerometer in anaesthetised dogs: analysis code (second revision)",
+ "upload_type": "software",
+ "version": "v2.0-R2",
+ "license": "MIT",
+ "description": "Analysis code and summary results for the second revision of the manuscript (17 dogs, 117 recordings of the public PhysioNet data set; leave-one-dog-out cross-validation).",
+ "creators": [
+  {
+   "name": "Pasik, Alicja",
+   "affiliation": "Department of Basic Sciences, Faculty of Veterinary Medicine, Warsaw University of Life Sciences (SGGW), Warsaw, Poland"
+  },
+  {
+   "name": "Sadkowski, Tomasz",
+   "affiliation": "Department of Basic Sciences, Faculty of Veterinary Medicine, Warsaw University of Life Sciences (SGGW), Warsaw, Poland"
+  },
+  {
+   "name": "Kruk, Michał",
+   "affiliation": "Department of Artificial Intelligence, Faculty of Computer Science and Engineering, Warsaw University of Life Sciences (SGGW), Warsaw, Poland"
+  },
+  {
+   "name": "Kurek, Jarosław",
+   "affiliation": "Department of Artificial Intelligence, Faculty of Computer Science and Engineering, Warsaw University of Life Sciences (SGGW), Warsaw, Poland"
+  }
+ ],
+ "related_identifiers": [
+  {
+   "identifier": "10.13026/5xmr-zd88",
+   "relation": "references",
+   "scheme": "doi"
+  }
+ ]
+}
